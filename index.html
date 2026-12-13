@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <script>
         // ===== 在 LINE 內建瀏覽器開啟時，改用外部瀏覽器（內建瀏覽器無法安裝 App、相機也常受限）=====
         (function () {
@@ -301,11 +301,45 @@
         }
 
         .print-only { display: none; }
+        /* 高螢幕手機：版面縮減後把空間還給輸入區與表格，更好按、更好讀 */
+        @media (min-height: 720px) {
+            .subtitle { margin-bottom: 12px; font-size: 14px; }
+            .card { padding: 18px; margin-bottom: 14px; }
+            .card-title { font-size: 19px; margin-bottom: 12px; }
+            .input-group input { height: 54px; font-size: 18px; border-radius: 27px; }
+            #input-card button { height: 50px; font-size: 16px; }
+            .compact-row { margin-bottom: 12px; }
+            .compact-row button { height: 42px; font-size: 15px; }
+            .compact-row select { height: 42px; font-size: 14px; }
+            input[type="date"] { height: 42px !important; font-size: 15px !important; }
+            th, td { padding: 8px 2px; }
+            table { font-size: 14px; }
+            .col-data { font-size: 15px; }
+            .edit-btn { height: 34px; }
+        }
+        /* 一屏版面：查詢與列印各一列，平均值只在列印時出現 */
+        .compact-row { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+        .compact-row input[type="date"] { flex: 1; min-width: 0; padding: 0 6px !important; font-size: 13px !important; }
+        .compact-row button { flex: none; height: 38px; padding: 0 12px; }
+        .compact-row select {
+            flex: 1.35; min-width: 118px; height: 38px; padding: 0 28px 0 12px; border-radius: 19px;
+            font-size: 14px; font-weight: 800; color: var(--text-dark); white-space: nowrap; letter-spacing: 0.5px;
+            background: var(--input-bg); border: 1px solid rgba(15,40,70,0.10);
+            box-shadow: var(--input-shadow); outline: none; box-sizing: border-box;
+        }
+        .row-label { flex: none; font-size: 13px; font-weight: 900; color: var(--text-gray); }
+        #edit-actions { display: none; }
+        #stats-summary { display: none; }
         @media print {
             @page { size: A4 portrait; margin: 12mm 16mm; }
             .no-print, .col-action { display: none !important; }
             .print-only { display: block !important; text-align: center !important; font-size: 18px; font-weight: bold; margin-bottom: 10px; color: black; }
+            #stats-summary { display: block !important; text-align: center; font-size: 13px; font-weight: bold; color: black; margin-bottom: 10px; line-height: 1.6; }
+            html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; }
             body { background: white !important; color: black !important; margin: 0; padding: 0; }
+            .toast-container, .modal-overlay { display: none !important; }
+            #print-area { page-break-after: avoid; break-after: avoid; }
+            tr { page-break-inside: avoid; break-inside: avoid; }
             body::before { display: none !important; }
             .card { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; background: white !important; }
             .table-responsive { overflow: visible !important; border: none !important; box-shadow: none !important; }
@@ -389,33 +423,47 @@
             <button id="todo-btn" class="header-btn btn-badge" onclick="openTodoModal()" style="height: 30px; font-size: 15px;">🔔 待辦提醒</button>
         </div>
         <div class="input-group">
-            <input type="number" id="sys" placeholder="收縮壓" inputmode="numeric">
-            <input type="number" id="dia" placeholder="舒張壓" inputmode="numeric">
-            <input type="number" id="hr" placeholder="心率" inputmode="numeric">
+            <input type="number" id="sys" placeholder="收縮壓" inputmode="numeric" aria-label="收縮壓" min="40" max="300">
+            <input type="number" id="dia" placeholder="舒張壓" inputmode="numeric" aria-label="舒張壓" min="20" max="200">
+            <input type="number" id="hr" placeholder="心率" inputmode="numeric" aria-label="心率" min="20" max="250">
         </div>
-        <div class="btn-group scan-row">
-            <button class="btn-outline" onclick="openScan()" style="flex: 1 1 100%;">📷 拍照辨識血壓／心率</button>
+        <div class="btn-group" style="margin-bottom: 0;">
+            <button class="btn-outline" onclick="openScan()" style="flex: 1 1 0;">📷 拍照辨識</button>
+            <button class="btn-primary" onclick="saveRecord()" style="flex: 1.2 1 0;">💾 儲存本時段</button>
         </div>
-        <div class="btn-group">
-            <button class="btn-primary" onclick="saveRecord()" style="flex: 1 1 0;">💾 儲存本時段</button>
-            <button class="btn-outline" onclick="clearInputs()" style="flex: 1 1 0;">❌ 取消</button>
-            <button class="btn-danger" id="btn-delete" onclick="deleteCurrentRecord()" style="display: none;">🗑️ 刪除</button>
+        <div class="btn-group" id="edit-actions" style="margin-top: 10px; margin-bottom: 0;">
+            <button class="btn-outline" onclick="clearInputs()" style="flex: 1 1 0;">❌ 取消修改</button>
+            <button class="btn-danger" id="btn-delete" onclick="deleteCurrentRecord()" style="flex: 1 1 0;">🗑️ 刪除此記錄</button>
         </div>
     </div>
 
     <div class="card" id="print-area">
-        <div class="card-title no-print">📊 記錄查詢與輸出</div>
+        <div class="card-title no-print">📊 記錄查詢</div>
         <div class="print-only" id="print-title">血壓記錄表</div>
-        <div class="hint-text no-print">💡 提示：點擊右側「✏️」可修改或補填早晚記錄。</div>
-        <div class="input-group no-print" style="justify-content: center; max-width: 100%; margin: 0 0 16px 0;">
-            <input type="date" id="start-date" style="flex: 1;">
-            <span style="color: var(--text-gray); font-weight: bold; flex: none; font-size: 14px;">至</span>
-            <input type="date" id="end-date" style="flex: 1;">
+        <div class="compact-row no-print">
+            <span class="row-label">查詢</span>
+            <input type="date" id="start-date" aria-label="查詢開始日期" onchange="renderTable()">
+            <span class="row-label">至</span>
+            <input type="date" id="end-date" aria-label="查詢結束日期" onchange="renderTable()">
+            <button class="btn-outline" onclick="renderTable()" aria-label="查詢">🔍</button>
         </div>
-        <div class="btn-group no-print">
-            <button class="btn-outline" onclick="renderTable()">🔍 查詢</button>
+        <div class="compact-row no-print">
+            <span class="row-label">列印</span>
+            <select id="print-range" aria-label="PDF 列印範圍" onchange="onPrintRangeChange()">
+                <option value="30" selected>最近 30 天</option>
+                <option value="60">最近 60 天</option>
+                <option value="custom">自訂日期</option>
+            </select>
             <button class="btn-primary" onclick="printNative()">🖨️ PDF</button>
+            <button class="btn-outline" onclick="exportCSV()" title="依查詢日期匯出 CSV">⬇️ CSV</button>
         </div>
+        <div class="compact-row no-print" id="print-custom-row" style="display: none;">
+            <span class="row-label">自訂</span>
+            <input type="date" id="print-start-date" aria-label="列印開始日期">
+            <span class="row-label">至</span>
+            <input type="date" id="print-end-date" aria-label="列印結束日期">
+        </div>
+        <div id="stats-summary"></div>
         <div class="table-responsive">
             <table id="bp-table">
                 <thead>
@@ -508,7 +556,7 @@
                 </div>
             </div>
 
-            <div class="version-text">Version 10.24 ✨ 立體圓潤版</div>
+            <div class="version-text">Version 10.28 ✨ 立體圓潤版</div>
         </div>
     </div>
 
@@ -525,7 +573,7 @@
                     <li>系統會<b>自動保留近 180 天</b>記錄，過期會自動清除</li>
                     <li>點擊列表右側的「✏️」即可隨時補填或修改</li>
                     <li>開啟雲端備份後，每次儲存都會自動備份（雲端資料 300 天未更新會自動刪除）</li>
-                    <li>一鍵產出乾淨的 PDF，方便回診給醫師看</li>
+                    <li>列印 PDF 可選最近 30 天、最近 60 天或自訂日期（與查詢日期分開），平均值只會出現在 PDF 裡，方便回診給醫師看</li>
                 </ul>
             </div>
 
@@ -542,7 +590,7 @@
                 </ol>
             </div>
 
-            <div class="version-text">Version 10.24 ✨ 立體圓潤版</div>
+            <div class="version-text">Version 10.28 ✨ 立體圓潤版</div>
         </div>
     </div>
 
@@ -576,10 +624,62 @@
     </div>
 
     <script>
-        let appData = JSON.parse(localStorage.getItem((BP_PREFIX + 'Records'))) || {};
+        // 本機資料安全解析：損壞時保留原始內容備份，避免整個 App 無法啟動
+        function safeParse(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return fallback;
+                const value = JSON.parse(raw);
+                return value == null ? fallback : value;
+            } catch (e) {
+                try { localStorage.setItem(key + 'CorruptedBackup', localStorage.getItem(key) || ''); } catch (_) {}
+                console.warn('本機資料損壞，已保留備份並以空資料啟動：', key, e);
+                return fallback;
+            }
+        }
+        function isValidDateStr(str) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(str || ''))) return false;
+            const d = new Date(str + 'T00:00:00');
+            return !isNaN(d.getTime()) && formatDate(d) === str;
+        }
+        function cleanValue(value, min, max) {
+            if (value === '' || value == null) return '';
+            const n = Number(value);
+            if (!Number.isFinite(n)) return '';
+            const i = Math.round(n);
+            return (i >= min && i <= max) ? String(i) : '';
+        }
+        function sanitizeRecord(rec) {
+            if (!rec || typeof rec !== 'object') return { sys: '', dia: '', hr: '' };
+            return {
+                sys: cleanValue(rec.sys, 40, 300),
+                dia: cleanValue(rec.dia, 20, 200),
+                hr: cleanValue(rec.hr, 20, 250)
+            };
+        }
+        function sanitizeRecords(data) {
+            const out = {};
+            if (!data || typeof data !== 'object' || Array.isArray(data)) return out;
+            for (const date of Object.keys(data)) {
+                if (!isValidDateStr(date)) continue;
+                const day = data[date] || {};
+                out[date] = { morning: sanitizeRecord(day.morning), evening: sanitizeRecord(day.evening) };
+            }
+            return out;
+        }
+        function sanitizeTodos(list) {
+            if (!Array.isArray(list)) return [];
+            return list.filter(t => t && isValidDateStr(t.date)).map((t, i) => ({
+                id: Number.isFinite(Number(t.id)) ? Number(t.id) : Date.now() + i,
+                type: String(t.type || '📌 其他').slice(0, 30),
+                date: t.date,
+                note: String(t.note || '').slice(0, 200)
+            }));
+        }
+        let appData = sanitizeRecords(safeParse(BP_PREFIX + 'Records', {}));
         let editDate = null, editPeriod = null;
         let pendingEditDate = null;
-        let todos = JSON.parse(localStorage.getItem((BP_PREFIX + 'Todos'))) || [];
+        let todos = sanitizeTodos(safeParse(BP_PREFIX + 'Todos', []));
 
         // 🌟 自動清理 180 天前的舊血壓紀錄
         function cleanExpiredRecords() {
@@ -623,7 +723,7 @@
         function mergeTodos(imported) {
             if (!Array.isArray(imported)) return;
             const ids = new Set(todos.map(t => t.id));
-            imported.forEach(t => { if (t && !ids.has(t.id)) todos.push(t); });
+            sanitizeTodos(imported).forEach(t => { if (!ids.has(t.id)) todos.push(t); });
             cleanExpiredTodos();
             localStorage.setItem((BP_PREFIX + 'Todos'), JSON.stringify(todos));
             renderTodos();
@@ -675,7 +775,7 @@
             document.getElementById('hr').value = '';
             editDate = null; editPeriod = null;
             document.getElementById('input-card-title').innerText = '📝 新增 / 修改記錄';
-            document.getElementById('btn-delete').style.display = 'none';
+            document.getElementById('edit-actions').style.display = 'none';
         }
 
         function saveRecord() {
@@ -685,7 +785,9 @@
 
             if (isNaN(sys) && isNaN(dia) && isNaN(hr)) { showToast('⚠️ 請至少輸入一項數值！', 'error'); return; }
             if (!isNaN(sys) && !isNaN(dia) && sys <= dia) { showToast('❌ 錯誤：收縮壓必須大於舒張壓！', 'error'); return; }
-            if ((sys && (sys < 60 || sys > 250)) || (dia && (dia < 40 || dia > 150)) || (hr && (hr < 30 || hr > 220))) { showToast('⚠️ 警告：數值超出正常範圍，但已儲存。', 'warning'); }
+            if ((sys && (sys < 60 || sys > 250)) || (dia && (dia < 40 || dia > 150)) || (hr && (hr < 30 || hr > 220))) {
+                if (!confirm('⚠️ 數值超出常見範圍，請確認沒有輸入錯誤。\n\n仍要儲存嗎？')) return;
+            }
 
             const info = getCurrentInfo();
             const targetDate = editDate || info.date;
@@ -820,20 +922,29 @@
             document.getElementById('dia').value = record.dia || '';
             document.getElementById('hr').value = record.hr || '';
             document.getElementById('input-card-title').innerText = `✏️ 修改：${date} (${period === 'morning' ? '早' : '晚'})`;
-            document.getElementById('btn-delete').style.display = 'flex';
+            document.getElementById('edit-actions').style.display = 'flex';
             showToast(`已鎖定：${date} (${period === 'morning' ? '早' : '晚'})`, 'warning');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         function renderTable() {
+            renderTableRange(document.getElementById('start-date').value, document.getElementById('end-date').value, true);
+        }
+        function renderTableRange(startDateStr, endDateStr, isQuery) {
             const tbody = document.getElementById('record-table-body');
-            const startDateStr = document.getElementById('start-date').value;
-            const endDateStr = document.getElementById('end-date').value;
-            if (!startDateStr || !endDateStr) return;
+            if (!startDateStr || !endDateStr) return false;
 
             const fragment = document.createDocumentFragment();
-            let currentDate = new Date(startDateStr);
-            const endDate = new Date(endDateStr);
+            let currentDate = new Date(startDateStr + 'T00:00:00');
+            const endDate = new Date(endDateStr + 'T00:00:00');
+            if (isNaN(currentDate.getTime()) || isNaN(endDate.getTime()) || currentDate > endDate) {
+                showToast('⚠️ 請確認日期範圍', 'error'); return false;
+            }
+            if ((endDate - currentDate) / 86400000 > 365) {
+                showToast('⚠️ 範圍最多 366 天，已自動縮短', 'warning');
+                currentDate = new Date(endDate); currentDate.setDate(currentDate.getDate() - 365);
+                if (isQuery) document.getElementById('start-date').value = formatDate(currentDate);
+            }
 
             while (currentDate <= endDate) {
                 const date = formatDate(currentDate);
@@ -842,22 +953,95 @@
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td class="col-date">${date.slice(5)}</td>
-                    <td class="col-data">${m.sys || '-'}</td><td class="col-data">${m.dia || '-'}</td><td class="col-data">${m.hr || '-'}</td>
-                    <td class="col-data">${e.sys || '-'}</td><td class="col-data">${e.dia || '-'}</td><td class="col-data">${e.hr || '-'}</td>
-                    <td class="col-action no-print"><button class="edit-btn" onclick="openPeriodModal('${date}')">✏️</button></td>
+                    <td class="col-data">${escHtml(m.sys || '-')}</td><td class="col-data">${escHtml(m.dia || '-')}</td><td class="col-data">${escHtml(m.hr || '-')}</td>
+                    <td class="col-data">${escHtml(e.sys || '-')}</td><td class="col-data">${escHtml(e.dia || '-')}</td><td class="col-data">${escHtml(e.hr || '-')}</td>
+                    <td class="col-action no-print"><button class="edit-btn" aria-label="修改 ${date} 記錄" onclick="openPeriodModal('${date}')">✏️</button></td>
                 `;
                 fragment.appendChild(tr);
                 currentDate.setDate(currentDate.getDate() + 1);
             }
             tbody.innerHTML = '';
             tbody.appendChild(fragment);
+            return true;
+        }
+
+        // 指定期間平均（分早晚）：只在列印 PDF 時顯示，不佔手機版面
+        function rangeAverage(startDateStr, endDateStr, period) {
+            const sums = { sys: 0, dia: 0, hr: 0 }, counts = { sys: 0, dia: 0, hr: 0 };
+            let cur = new Date(startDateStr + 'T00:00:00');
+            const end = new Date(endDateStr + 'T00:00:00');
+            while (cur <= end) {
+                const rec = (appData[formatDate(cur)] || {})[period] || {};
+                for (const k of ['sys', 'dia', 'hr']) {
+                    const n = Number(rec[k]);
+                    if (rec[k] !== '' && rec[k] != null && Number.isFinite(n)) { sums[k] += n; counts[k]++; }
+                }
+                cur.setDate(cur.getDate() + 1);
+            }
+            const avg = k => counts[k] ? Math.round(sums[k] / counts[k]) : '-';
+            return { text: `${avg('sys')}/${avg('dia')}，心率 ${avg('hr')}`, count: Math.max(counts.sys, counts.dia) };
+        }
+        function renderStats(startDateStr, endDateStr) {
+            const el = document.getElementById('stats-summary');
+            if (!el) return;
+            const m = rangeAverage(startDateStr, endDateStr, 'morning');
+            const e = rangeAverage(startDateStr, endDateStr, 'evening');
+            el.textContent = `本期間平均：☀️ 早上 ${m.text}（${m.count} 筆）・🌙 晚上 ${e.text}（${e.count} 筆）`;
+        }
+        function onPrintRangeChange() {
+            const custom = document.getElementById('print-range').value === 'custom';
+            document.getElementById('print-custom-row').style.display = custom ? 'flex' : 'none';
+            if (custom && !document.getElementById('print-start-date').value) {
+                const end = new Date(); const start = new Date(); start.setDate(start.getDate() - 29);
+                document.getElementById('print-start-date').value = formatDate(start);
+                document.getElementById('print-end-date').value = formatDate(end);
+            }
+        }
+        function getPrintRange() {
+            const mode = document.getElementById('print-range').value;
+            if (mode === 'custom') {
+                return { start: document.getElementById('print-start-date').value, end: document.getElementById('print-end-date').value };
+            }
+            const days = parseInt(mode, 10) || 30;
+            const end = new Date(); const start = new Date(); start.setDate(start.getDate() - (days - 1));
+            return { start: formatDate(start), end: formatDate(end) };
+        }
+
+        function exportCSV() {
+            const startDateStr = document.getElementById('start-date').value;
+            const endDateStr = document.getElementById('end-date').value;
+            if (!isValidDateStr(startDateStr) || !isValidDateStr(endDateStr) || startDateStr > endDateStr) {
+                showToast('⚠️ 請先選擇正確的匯出範圍', 'error'); return;
+            }
+            const rows = [['日期','早上收縮壓','早上舒張壓','早上心率','晚上收縮壓','晚上舒張壓','晚上心率']];
+            let cur = new Date(startDateStr + 'T00:00:00');
+            const end = new Date(endDateStr + 'T00:00:00');
+            while (cur <= end) {
+                const date = formatDate(cur);
+                const day = appData[date] || { morning: {}, evening: {} };
+                const m = sanitizeRecord(day.morning), e = sanitizeRecord(day.evening);
+                rows.push([date, m.sys, m.dia, m.hr, e.sys, e.dia, e.hr]);
+                cur.setDate(cur.getDate() + 1);
+            }
+            const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\r\n');
+            const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            const a = document.createElement('a');
+            a.href = url; a.download = `blood-pressure-${startDateStr}-to-${endDateStr}.csv`;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('⬇️ CSV 已匯出');
         }
 
         function printNative() {
-            const startDateStr = document.getElementById('start-date').value;
-            const endDateStr = document.getElementById('end-date').value;
-            if (!startDateStr || !endDateStr) { showToast('⚠️ 請先選擇匯出範圍', 'error'); return; }
-            document.getElementById('print-title').innerText = `🩺 血壓記錄表\n(${startDateStr} 至 ${endDateStr})`;
+            const range = getPrintRange();
+            if (!isValidDateStr(range.start) || !isValidDateStr(range.end) || range.start > range.end) {
+                showToast('⚠️ 請先選擇正確的列印日期', 'error'); return;
+            }
+            if (!renderTableRange(range.start, range.end, false)) return;
+            renderStats(range.start, range.end);
+            document.getElementById('print-title').innerText = `🩺 血壓記錄表\n(${range.start} 至 ${range.end})`;
+            const restore = () => { window.removeEventListener('afterprint', restore); renderTable(); };
+            window.addEventListener('afterprint', restore);
             window.print();
         }
 
@@ -871,7 +1055,8 @@
         // ⚠️ 部署 Worker 後，把下面網址換成你自己的 Worker 網址（結尾要保留 /backup）
         const CLOUD_API = 'https://bp-backup.denis0521.workers.dev/backup';
         const CLOUD_KEY = (BP_PREFIX + 'CloudConfig');
-        let cloudConfig = JSON.parse(localStorage.getItem(CLOUD_KEY)) || { code: '', last: '' };
+        let cloudConfig = safeParse(CLOUD_KEY, { code: '', last: '' });
+        if (!cloudConfig || typeof cloudConfig !== 'object' || typeof cloudConfig.code !== 'string') cloudConfig = { code: '', last: '' };
         let isSyncing = false;
 
         function saveCloudConfig() { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); }
@@ -903,6 +1088,7 @@
             const cutoff = new Date(); cutoff.setHours(0, 0, 0, 0); cutoff.setDate(cutoff.getDate() - 180);
             const res = { added: 0, changed: 0, expired: 0, minDate: '', maxDate: '' };
             for (const date in importedData) {
+                if (!isValidDateStr(date)) continue;
                 const d = new Date(date + 'T00:00:00');
                 const src = importedData[date] || {};
                 if (!isNaN(d.getTime()) && d < cutoff) {
@@ -910,7 +1096,7 @@
                     continue;
                 }
                 ['morning', 'evening'].forEach(period => {
-                    const im = src[period];
+                    const im = sanitizeRecord(src[period]);
                     if (!has(im)) return;
                     if (!appData[date]) appData[date] = { morning: {}, evening: {} };
                     const cur = appData[date][period];
@@ -945,7 +1131,7 @@
             setup.style.display = 'none'; conn.style.display = 'block';
             const last = cloudConfig.last ? new Date(cloudConfig.last).toLocaleString() : '尚未上傳';
             document.getElementById('cloud-code-display').innerHTML =
-                `<strong>同步碼：</strong><br>${cloudConfig.code}<br><small>最後備份：${last}<br>⏳ 300 天未更新，雲端資料將自動刪除</small>`;
+                `<strong>同步碼：</strong><br>${escHtml(cloudConfig.code)}<br><small>最後備份：${escHtml(last)}<br>⏳ 300 天未更新，雲端資料將自動刪除</small>`;
         }
 
         async function enableCloud() {
